@@ -5,7 +5,7 @@
   <div><h1>選課中心</h1><p>查詢開課清單、加選或退選，即時同步個人課表。</p></div>
   <div class="btn-row"><a class="p-btn secondary" href="{% url 'courses:course_list' %}{% if semester %}?semester={{ semester.pk }}{% endif %}">我的課程</a><a class="p-btn primary" href="{% url 'courses:timetable' %}{% if semester %}?semester={{ semester.pk }}{% endif %}">查看課表 →</a></div>
 </div>
-{% if has_demo %}<div class="flash">目前包含示範開課，供課表規劃與加退選測試；並非學校正式選課系統。</div>{% endif %}
+{% if has_demo %}<div class="flash">僅供個人課表規劃，非校方正式選課。</div>{% endif %}
 <div class="stats-strip">
   <div><span>本學期開課班別</span><strong>{{ offering_count }} <small>班</small></strong></div>
   <div><span>已選課程</span><strong>{{ selected_count }} <small>門</small></strong></div>
@@ -25,9 +25,9 @@
     <thead><tr><th>課程／代碼</th><th>分類</th><th>上課時段／教室</th><th>學分</th><th>剩餘名額</th><th>選課狀態</th></tr></thead>
     <tbody>
     {% for row in rows %}<tr>
-      <td><strong>{{ row.o.course.name }}</strong><small>{{ row.o.course.code }} · {{ row.o.section }} 班{% if row.demo %} · 示範{% endif %}</small>{% if row.teacher %}<small>{{ row.teacher }}</small>{% endif %}</td>
+      <td><strong>{{ row.o.course.name }}</strong><small>{{ row.o.course.display_code }} · {{ row.o.section }} 班</small>{% if row.teacher %}<small>{{ row.teacher }}</small>{% endif %}</td>
       <td><span class="status">{{ row.o.course.category.name }}</span></td>
-      <td>{% for m in row.meetings %}<div class="meeting-line">{{ m.get_day_display }} {{ m.start|stringformat:"02d" }}:00–{{ m.end|stringformat:"02d" }}:00<small>{{ m.room.name }}</small></div>{% empty %}<span class="muted">尚未排課</span>{% endfor %}</td>
+      <td>{% for m in row.meetings %}<div class="meeting-line">{{ m.get_day_display }} {{ m.start|stringformat:"02d" }}:00–{{ m.end|stringformat:"02d" }}:00<small>{{ m.room.display_name }}</small></div>{% empty %}<span class="muted">尚未排課</span>{% endfor %}</td>
       <td>{{ row.o.course.credits|floatformat:"-1" }}</td><td>{{ row.remaining }} / {{ row.o.capacity }}</td>
       <td>{% if row.chosen %}<div class="btn-row"><span class="status" style="background:#e9f1eb;color:#245b38">已加選</span><form method="post" action="{% url 'courses:catalog_enrollment' row.o.pk %}">{% csrf_token %}<button class="p-btn small secondary danger-link" name="action" value="drop" type="submit">退選</button></form></div>
       {% elif row.reason %}<span class="status" title="{{ row.reason }}">{{ row.reason }}</span>

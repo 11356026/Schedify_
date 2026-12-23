@@ -49,7 +49,7 @@ def timetable_items(user,semester):
         cards.append(dict(id=str(p.pk),name=p.name,teacher=p.teacher,room=p.room,day=p.day,start=p.start,end=p.end,credits=_number(p.credits),category=p.category,category_name=p.get_category_display(),official=False))
     for m in meetings:
         o=m.offering;c=o.course
-        cards.append(dict(id=f"official-{m.pk}",name=c.name+" "+o.section,teacher="、".join(t.get_full_name() or t.username for t in o.teachers.all()),room=m.room.name,day=m.day,start=m.start,end=m.end,credits=_number(c.credits),category=c.category.style,category_name=c.category.name,official=True,offering_id=o.pk))
+        cards.append(dict(id=f"official-{m.pk}",name=c.name+" "+o.section,teacher="、".join(t.get_full_name() or t.username for t in o.teachers.all()),room=m.room.display_name,day=m.day,start=m.start,end=m.end,credits=_number(c.credits),category=c.category.style,category_name=c.category.name,official=True,offering_id=o.pk))
     cards.sort(key=lambda c:(c["day"],c["start"],c["name"]))
     for c in cards:
         c.update(day_name=GUEST_DAYS[c["day"]],start_label=f"{c['start']:02}:00",end_label=f"{c['end']:02}:00",col=c["day"]+2,row=c["start"]-GUEST_HOURS[0]+2,span=c["end"]-c["start"])

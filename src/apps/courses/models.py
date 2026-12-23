@@ -53,6 +53,10 @@ class Room(models.Model):
     location = models.CharField("位置", max_length=100, blank=True)
     capacity = models.PositiveIntegerField("容納人數", default=40)
     def __str__(self): return self.name
+    @property
+    def display_name(self):
+        # Preserve the original room identity and existing references.
+        return self.name.replace("示範教室 ", "教室 ", 1) if self.name.startswith("示範教室 ") else self.name
     def clean(self):
         if self.capacity is not None and self.pk and self.meetings.filter(offering__capacity__gt=self.capacity).exists():
             raise ValidationError("此教室已有超過新容量的開課班別，請先調整排課。")
@@ -69,6 +73,14 @@ class Course(models.Model):
         ordering = ["code"]
         constraints = [models.CheckConstraint(condition=Q(credits__gte=0, credits__lte=10), name="course_credit_bounds")]
     def __str__(self): return f"{self.code} · {self.name}"
+    @property
+    def display_code(self):
+        return self.code.removeprefix("DEMO-")
+    @property
+    def display_description(self):
+        if self.code.startswith("DEMO-") and self.description == "示範課程，非學校正式開課清單。":
+            return "僅供個人課表規劃，非校方正式選課。"
+        return self.description
     def clean(self):
         if self.credits is not None and (self.credits < 0 or self.credits > 10 or self.credits % Decimal("0.5")):
             raise ValidationError({"credits": "學分需為 0–10，且以 0.5 為單位。"})

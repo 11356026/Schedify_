@@ -50,8 +50,8 @@ def catalog_list(request):
     for o in all_offerings:
         meetings = list(o.meetings.all())
         teacher = teacher_names(o)
-        if q and q.casefold() not in " ".join([o.course.name, o.course.code, o.section, teacher,
-                                                  *(m.room.name for m in meetings)]).casefold():
+        if q and q.casefold() not in " ".join([o.course.name, o.course.display_code, o.course.code, o.section, teacher,
+                                                  *(m.room.display_name for m in meetings)]).casefold():
             continue
         if category and str(o.course.category_id) != category:
             continue
