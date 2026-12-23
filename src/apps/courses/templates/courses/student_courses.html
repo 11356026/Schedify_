@@ -1,0 +1,12 @@
+{% extends 'courses/portal_base.html' %}
+{% block title %}課程管理 | Schedify{% endblock %}
+{% block portal %}
+<div class="page-head"><div><h1>課程管理</h1><p>維護自己的課程資料、學分、教師及上課時間。</p></div><div class="btn-row"><a class="p-btn secondary" href="{% url 'courses:timetable' %}{% if semester %}?semester={{ semester.pk }}{% endif %}">查看課表</a>{% if semester %}<a class="p-btn primary" href="{% url 'courses:personal_create' %}?semester={{ semester.pk }}">＋ 新增課程</a>{% endif %}</div></div>
+<form class="filter-bar" method="get"><label>學期<select name="semester">{% for s in terms %}<option value="{{ s.pk }}" {% if semester == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label><label>課程分類<select name="category"><option value="">全部分類</option>{% for key,label in categories %}<option value="{{ key }}" {% if category == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><label>關鍵字<input name="q" value="{{ q }}" placeholder="課程、教師、教室"></label><button class="p-btn secondary">查詢</button><a class="p-btn secondary" href="{% url 'courses:course_list' %}{% if semester %}?semester={{ semester.pk }}{% endif %}">清除篩選</a></form>
+<div class="portal-card"><div class="card-heading"><h2>{{ semester|default:"我的課程" }}</h2><span class="muted">顯示 {{ cards|length }} 筆時段</span></div>
+<div class="table-scroll"><table class="data-table"><thead><tr><th>課程名稱</th><th>分類</th><th>授課教師</th><th>時間／教室</th><th>學分</th><th>操作</th></tr></thead><tbody>
+{% for c in cards %}<tr><td><strong>{{ c.name }}</strong>{% if c.official %}<small>舊版選課紀錄</small>{% endif %}</td><td><span class="status">{{ c.category_name }}</span></td><td>{{ c.teacher|default:"—" }}</td><td>{{ c.day_name }} {{ c.start_label }}–{{ c.end_label }}<small>{{ c.room|default:"未填教室" }}</small></td><td>{{ c.credits }}</td><td>{% if c.official %}<a class="p-btn small secondary" href="{% url 'courses:offering_detail' c.offering_id %}">查看</a>{% else %}<div class="btn-row"><a class="p-btn small secondary" href="{% url 'courses:personal_edit' c.id %}">編輯</a><a class="p-btn small secondary danger-link" href="{% url 'courses:personal_delete' c.id %}">刪除</a></div>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="empty">{% if q or category %}沒有符合條件的課程。{% else %}目前還沒有課程。新增第一門課，建立你的專屬課表。{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+</div><p class="muted">課程與課表會同步更新，其他學生看不到你的課程資料。</p>
+{% endblock %}

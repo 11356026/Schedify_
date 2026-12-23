@@ -1,0 +1,44 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Schedify{% endblock title %}</title>
+    <link rel="shortcut icon" href="{% static 'img/icon/SVG/v3@logo.svg' %}" type="image/svg+xml">
+    <link rel="stylesheet" href="{% static 'css/dist/tailwind.styles.css' %}">
+    
+    <style>
+        .original-navbar { z-index: 10; }
+        @media (max-width: 600px) {
+            .original-navbar nav { gap: 12px; }
+            .original-navbar .original-brand { padding: 0; font-size: 1.45rem; }
+            .original-navbar li { font-size: .95rem; }
+        }
+    </style>
+    <link rel="stylesheet" href="{% static 'css/portal.css' %}">
+    {% block extra_css %}{% endblock extra_css %}
+    <script src="{% static 'js/vendor/gsap.min.js' %}"></script>
+    <script src="{% static 'js/vendor/gsap.TextPlugin.min.js' %}"></script>
+    <script src="{% static 'js/vendor/gsap.SplitText.min.js' %}"></script>
+    <script src="{% static 'js/vendor/htmx.min.js' %}"></script>
+    <script defer src="{% static 'js/vendor/alpine.min.js' %}"></script>
+</head>
+
+<body>
+    {% block navbar %}{% include 'navbar.html' %}{% endblock navbar %}
+    <main class="{% block main_class %}min-h-screen flex flex-col justify-center items-center font-maven{% endblock %}">
+        {% block content %}{% endblock content %}
+    </main>
+    {% block footer %}{% include 'footer.html' with year=2026 %}{% endblock footer %}
+
+    <script src="{% static 'js/src/base.js' %}"></script>
+    <script>
+        gsap.registerPlugin(SplitText, TextPlugin);
+    </script>
+    {% block extra_js %}{% endblock extra_js %}
+</body>
+
+</html>

@@ -1,0 +1,5 @@
+{% extends 'courses/portal_base.html' %}
+{% block portal %}
+<div class="page-head"><div><h1>我的帳號</h1><p>檢視個人資料及更改密碼。</p></div><a class="p-btn primary" href="{% url 'courses:profile_edit' %}">編輯個人資料</a></div>
+<div class="detail-grid"><div class="portal-card"><h2>帳號資訊</h2><dl class="detail-list"><dt>帳號</dt><dd>{{ user.username }}</dd><dt>姓名</dt><dd>{{ user.get_full_name|default:"—" }}</dd><dt>電子郵件</dt><dd>{{ user.email|default:"—" }}</dd><dt>角色</dt><dd>{{ schedule_role_label }}</dd></dl></div><form class="portal-card managed-form" method="post">{% csrf_token %}<h2>修改密碼</h2>{{ form.non_field_errors }}{% for f in form %}<div class="form-field">{{ f.label_tag }}{{ f }}{% if f.help_text %}<div class="form-help">{{ f.help_text }}</div>{% endif %}{{ f.errors }}</div>{% endfor %}<div class="form-actions"><button class="p-btn primary">更新密碼</button></div></form></div>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}{{ title|default:"課表管理" }} | Schedify{% endblock %}
+{% block main_class %}portal-main{% endblock %}
+{% block content %}
+<div class="portal-wrap">
+{% if messages %}<div class="flash-list" aria-live="polite">{% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+{% block portal %}{% endblock %}
+</div>
+{% endblock %}

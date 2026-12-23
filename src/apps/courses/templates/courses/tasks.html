@@ -1,0 +1,15 @@
+{% extends 'courses/portal_base.html' %}
+{% block title %}作業與考試 | Schedify{% endblock %}
+{% block portal %}
+<div class="page-head"><div><h1>作業與考試</h1><p>記錄學習事項、截止日期及完成進度。</p></div><a class="p-btn primary" href="{% url 'courses:task_create' %}">＋ 新增事項</a></div>
+<div class="portal-tabs"><a class="tab" href="{% url 'courses:calendar' %}">月行事曆</a><a class="tab active" href="{% url 'courses:tasks' %}">作業與考試</a></div>
+<div class="stats-strip"><div><span>待完成</span><strong>{{ pending_count }} <small>項</small></strong></div><div><span>已逾期</span><strong>{{ overdue_count }} <small>項</small></strong></div><div><span>已完成</span><strong>{{ completed_count }} <small>項</small></strong></div></div>
+<form method="get" class="filter-bar"><label>狀態<select name="status"><option value="pending" {% if status == "pending" %}selected{% endif %}>待完成</option><option value="overdue" {% if status == "overdue" %}selected{% endif %}>已逾期</option><option value="completed" {% if status == "completed" %}selected{% endif %}>已完成</option><option value="all" {% if status == "all" %}selected{% endif %}>全部</option></select></label><label>類別<select name="kind"><option value="">全部類別</option>{% for key,label in kinds %}<option value="{{ key }}" {% if kind == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button class="p-btn secondary">查詢</button></form>
+<div class="portal-card"><h2>學習事項</h2>{% for item in items %}
+<div class="student-task-row">
+<form method="post" action="{% url 'courses:task_toggle' item.pk %}">{% csrf_token %}<button class="task-check {% if item.completed %}checked{% endif %}" type="submit" name="completed" value="{% if item.completed %}0{% else %}1{% endif %}" aria-label="{% if item.completed %}恢復待完成{% else %}標記完成{% endif %} {{ item.title }}">{% if item.completed %}✓{% else %}&nbsp;{% endif %}</button></form>
+<div class="task-content"><div class="task-title-line"><strong {% if item.completed %}class="done-title"{% endif %}>{{ item.title }}</strong><span class="status task-kind-{{ item.kind }}">{{ item.get_kind_display }}</span>{% if item.completed %}<span class="status">已完成</span>{% elif item.due_date < today %}<span class="status task-overdue">已逾期</span>{% elif item.due_date == today %}<span class="status">今天</span>{% endif %}</div><p class="muted">{{ item.due_date|date:"Y/m/d" }}{% if item.due_time %} {{ item.due_time|time:"H:i" }}{% endif %}{% if item.course_name %} · {{ item.course_name }}{% endif %}</p>{% if item.notes %}<p class="preline task-note">{{ item.notes }}</p>{% endif %}</div>
+<div class="btn-row"><a class="p-btn small secondary" href="{% url 'courses:task_edit' item.pk %}">編輯</a><a class="p-btn small secondary danger-link" href="{% url 'courses:task_delete' item.pk %}">刪除</a></div>
+</div>{% empty %}<div class="empty">目前沒有符合條件的事項。<p><a class="p-btn secondary" href="{% url 'courses:task_create' %}">新增作業或考試</a></p></div>{% endfor %}</div>
+<p class="muted">作業、考試與截止日期會同步顯示於行事曆；目前以日期判斷是否逾期。</p>
+{% endblock %}

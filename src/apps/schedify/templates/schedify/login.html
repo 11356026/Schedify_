@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Login | Schedify{% endblock %}
+{% block main_class %}auth-main font-maven{% endblock %}
+{% block content %}
+<section class="auth-card-new">
+<header class="auth-brand"><h1>Schedify</h1><p>學生課表管理系統</p></header>
+<h2>歡迎回來！</h2><p class="muted">登入帳號以管理你的課程與每週課表。</p>
+<form method="post" class="managed-form">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">{{ form.non_field_errors }}
+<div class="form-field"><label for="id_username">使用者帳號</label>{{ form.username }}{{ form.username.errors }}</div>
+<div class="form-field"><label for="id_password">密碼</label><div class="password-row">{{ form.password }}<button class="p-btn small secondary" type="button" id="toggle-password" aria-pressed="false">顯示</button></div>{{ form.password.errors }}</div>
+<label class="checkline"><input type="checkbox" name="remember"> 保持登入</label>
+<button class="p-btn primary full-width" type="submit">登入</button>
+</form>
+<p class="auth-bottom">還沒有帳號？ <a href="{% url 'schedify:register' %}">立即註冊</a></p><p class="auth-bottom"><a href="{% url 'courses:index' %}">訪客試用課表 →</a></p>
+</section>
+{% endblock %}
+{% block extra_js %}<script>document.getElementById("toggle-password").addEventListener("click",function(){const input=document.getElementById("id_password");const show=input.type==="password";input.type=show?"text":"password";this.textContent=show?"隱藏":"顯示";this.setAttribute("aria-pressed",String(show));});</script>{% endblock %}

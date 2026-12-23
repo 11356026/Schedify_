@@ -1,0 +1,12 @@
+<header class="site-header">
+  <nav class="site-nav" aria-label="主選單">
+    <a class="site-brand" href="{% url 'schedify:index' %}">Schedify</a>
+    <div class="site-links">
+      {% for item in navbar_items %}<a href="{{ item.url }}" {% if item.is_active %}class="active" aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
+    </div>
+    <div class="site-account">
+      {% if user.is_authenticated %}<a href="{% url 'courses:account' %}" class="account-label">{{ user.get_username }} <small>{{ schedule_role_label }}</small></a><form method="post" action="{% url 'schedify:logout' %}">{% csrf_token %}<button type="submit" class="nav-button">登出</button></form>
+      {% else %}<a href="{% url 'schedify:login' %}" class="nav-button">Login</a>{% endif %}
+    </div>
+  </nav>
+</header>

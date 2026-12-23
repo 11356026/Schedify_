@@ -1,0 +1,11 @@
+{% extends 'courses/portal_base.html' %}
+{% block title %}報表統計 | Schedify{% endblock %}
+{% block portal %}
+<div class="page-head"><div><h1>報表統計</h1><p>個人修課、學分、上課時數與學習進度。</p></div><div class="btn-row no-print"><a class="p-btn secondary" href="{% url 'courses:report_export' %}{% if semester %}?semester={{ semester.pk }}{% endif %}">↓ 匯出 CSV</a><button class="p-btn primary" type="button" onclick="window.print()">列印</button></div></div>
+<form method="get" class="filter-bar no-print"><label>學期<select name="semester">{% for s in terms %}<option value="{{ s.pk }}" {% if s == semester %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label><button class="p-btn secondary">查詢</button></form>
+<p class="muted">{{ semester|default:"尚未建立學期" }}</p>
+<div class="stats-strip">{% for label,value,unit in stats %}<div><span>{{ label }}</span><strong>{{ value }} <small>{{ unit }}</small></strong></div>{% endfor %}</div>
+<div class="portal-card"><h2>課程統計明細</h2><div class="table-scroll"><table class="data-table"><thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead><tbody>{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="{{ headers|length }}" class="empty">沒有課程紀錄。</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="portal-card"><div class="card-heading"><h2>本學期學習進度</h2><a class="p-btn small secondary no-print" href="{% url 'courses:tasks' %}">作業與考試</a></div><div class="three-col"><div><span class="muted">學習事項</span><strong class="report-number">{{ task_summary.total }}</strong></div><div><span class="muted">已完成</span><strong class="report-number">{{ task_summary.completed }}</strong></div><div><span class="muted">待完成（含考試）</span><strong class="report-number">{{ task_summary.pending }}</strong></div></div><p class="muted">本學期共有 {{ task_summary.exams }} 項考試紀錄；依各事項日期統計。</p></div>
+<p class="muted">舊版選課同一班別的學分只計一次；自訂課程以每筆時段計算，若同一課程有多筆時間，請避免重複填入學分。本報表為自訂的修課規劃，非正式學籍或成績證明。</p>
+{% endblock %}

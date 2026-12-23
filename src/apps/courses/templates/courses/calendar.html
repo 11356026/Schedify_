@@ -1,0 +1,9 @@
+{% extends 'courses/portal_base.html' %}
+{% block title %}行事曆 | Schedify{% endblock %}
+{% block portal %}
+<div class="page-head"><div><h1>行事曆</h1><p>我的課程、考試、作業與個人活動。</p></div><div class="btn-row"><a class="p-btn secondary" href="{% url 'courses:event_create' %}">＋ 個人活動</a><a class="p-btn primary" href="{% url 'courses:task_create' %}">＋ 作業／考試</a></div></div>
+<div class="portal-tabs"><a class="tab active" href="{% url 'courses:calendar' %}">月行事曆</a><a class="tab" href="{% url 'courses:tasks' %}">作業與考試</a></div>
+<div class="portal-card"><div class="calendar-heading"><h2>{{ focus|date:"Y 年 m 月" }}</h2><div class="btn-row"><a class="p-btn secondary" href="?month={{ prev }}">‹ 上個月</a><a class="p-btn secondary" href="{% url 'courses:calendar' %}">本月</a><a class="p-btn secondary" href="?month={{ nxt }}">下個月 ›</a></div></div>
+<div class="table-scroll"><div class="month-grid">{% for d in "一二三四五六日" %}<div class="month-weekday">週{{ d }}</div>{% endfor %}{% for week in weeks %}{% for d in week %}<div class="month-day {% if not d.in_month %}outside{% endif %} {% if d.is_today %}today{% endif %}"><div class="day-top"><strong>{{ d.date.day }}</strong><a href="{% url 'courses:event_create' %}?date={{ d.date|date:'Y-m-d' }}" aria-label="新增 {{ d.date }} 活動">＋</a></div>{% for item in d.items %}{% if item.kind == "event" %}<a class="cal-item event" href="{% url 'courses:event_edit' item.id %}">{{ item.time|time:"H:i" }} {{ item.title }}</a>{% elif item.kind == "task" %}<a class="cal-item task {% if item.completed %}cal-done{% endif %}" href="{% url 'courses:task_edit' item.id %}">{{ item.task_kind }} {% if item.time %}{{ item.time|time:"H:i" }} {% endif %}{{ item.title }}{% if item.completed %} ✓{% endif %}</a>{% else %}<div class="cal-item class">{{ item.time }} {{ item.title }}</div>{% endif %}{% endfor %}</div>{% endfor %}{% endfor %}</div></div>
+<div class="cal-legend"><span>■ 課程</span><span>▧ 個人活動</span><span>▦ 作業／考試</span></div></div>
+{% endblock %}

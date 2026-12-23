@@ -1,0 +1,3 @@
+{% extends 'courses/portal_base.html' %}
+{% block title %}About | Schedify{% endblock %}
+{% block portal %}<div class="page-head"><div><h1>About Schedify</h1><p>個人課表與學習管理系統</p></div></div><div class="portal-card"><h2>以課表為核心的學習管理</h2><p>學生可以建立自己的課表、記錄作業與考試、查看行事曆及統計學分。每個學生帳號的課程與學習事項獨立儲存，系統會檢查上課時間衝突。</p><div class="btn-row"><a class="p-btn primary" href="{% url 'courses:index' %}">開始使用</a><a class="p-btn secondary" href="{% url 'schedify:index' %}">返回首頁</a></div></div>{% endblock %}

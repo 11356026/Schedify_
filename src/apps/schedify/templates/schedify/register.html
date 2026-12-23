@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block title %}Register | Schedify{% endblock %}
+{% block main_class %}auth-main font-maven{% endblock %}
+{% block content %}<section class="auth-card-new"><header class="auth-brand"><h1>Schedify</h1><p>學生帳號註冊</p></header><h2>建立帳號</h2><p class="muted">註冊後建立專屬課表、作業與考試紀錄。</p>
+<form method="post" class="managed-form">{% csrf_token %}{{ form.non_field_errors }}{% for f in form %}<div class="form-field">{{ f.label_tag }}{{ f }}{% if f.help_text %}<div class="form-help">{{ f.help_text }}</div>{% endif %}{{ f.errors }}</div>{% endfor %}<button class="p-btn primary full-width" type="submit">建立學生帳號</button></form><p class="auth-bottom">已有帳號？ <a href="{% url 'schedify:login' %}">返回登入</a></p></section>{% endblock %}

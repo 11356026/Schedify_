@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}我的課表 | Schedify{% endblock %}
+{% block main_class %}page-main{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/schedify.css' %}">{% endblock %}
+{% block content %}
+<section class="workspace course-dashboard">
+    <div class="page-intro">
+        <div>
+            <p class="page-kicker">課表安排</p>
+            <h1>我的課表</h1>
+            <p class="page-description">安排每週課程，掌握你的修課進度。</p>
+        </div>
+        <div class="intro-actions">
+            <form method="get" class="semester-picker">
+                <label for="semester">學期</label>
+                <select name="semester" id="semester">
+                    {% for value, label in terms %}<option value="{{ value }}" {% if semester == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+                <button type="submit" class="sr-only">切換學期</button>
+            </form>
+            <button type="button" class="btn btn-primary" data-add-course><span aria-hidden="true" class="plus-sign">+</span> 新增課程</button>
+        </div>
+    </div>
+
+    {% if messages %}
+    <div class="messages" aria-live="polite">{% for message in messages %}<div class="notice {{ message.tags }}">{{ message }}</div>{% endfor %}</div>
+    {% endif %}
+
+    <div class="portal-tabs">
+    {% if account_mode %}<a class="tab active" href="{% url 'courses:timetable' %}?semester={{ semester }}">我的課表</a><a class="tab" href="{% url 'courses:course_list' %}?semester={{ semester }}">課程管理</a><a class="tab" href="{% url 'courses:calendar' %}">行事曆</a>
+      {% if can_import %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="import"><input type="hidden" name="semester" value="{{ semester }}"><button class="tab" type="submit">匯入訪客課表</button></form>{% endif %}
+    {% else %}<div class="guest-notice">訪客試用 · <a href="{% url 'schedify:login' %}">登入後可儲存至個人帳號</a></div>{% endif %}
+    </div>
+    <div class="stats">
+        <div class="stat-card"><div class="stat-icon">課</div><div><p>本學期課程</p><strong>{{ course_count }} <small>門</small></strong></div></div>
+        <div class="stat-card"><div class="stat-icon stat-icon-gold">分</div><div><p>修習學分</p><strong>{{ total_credits }} <small>學分</small></strong></div></div>
+        <div class="stat-card"><div class="stat-icon stat-icon-blue">時</div><div><p>每週上課</p><strong>{{ total_hours }} <small>小時</small></strong></div></div>
+    </div>
+
+    <div class="schedule-layout">
+        <section class="panel timetable-panel">
+            <div class="panel-heading">
+                <div><h2>每週課表</h2><p>點擊空白格新增課程，點擊自訂課程編輯；舊版選課紀錄點擊查看。<span class="mobile-hint"> 手機可左右滑動。</span></p></div>
+                <div class="toolbar">
+                    <a class="btn btn-secondary btn-small" href="{% url 'courses:export' %}?semester={{ semester }}">↓ CSV</a>
+                    <button type="button" class="btn btn-secondary btn-small" id="print-schedule">列印</button>
+                </div>
+            </div>
+            <div class="schedule-scroll" tabindex="0" aria-label="每週課表，可水平捲動">
+                <div class="timetable-grid">
+                    <div class="timetable-header time-header">時間</div>
+                    {% for day in days %}<div class="timetable-header" style="grid-column:{{ forloop.counter|add:1 }}">{{ day }}</div>{% endfor %}
+                    {% for slot in slots %}<div class="time-slot" style="grid-row:{{ slot.row }}">{{ slot.label }}</div>{% endfor %}
+                    {% for cell in cells %}
+                        {% if cell.available %}
+                        <button type="button" class="empty-slot {% if cell.hour == 12 %}lunch-slot{% endif %}" style="grid-row:{{ cell.row }};grid-column:{{ cell.col }}" data-slot-day="{{ cell.day }}" data-slot-hour="{{ cell.hour }}" aria-label="新增課程，星期 {{ cell.day|add:1 }}，{{ cell.hour }} 點"><span aria-hidden="true">+</span></button>
+                        {% else %}<div class="filled-slot" style="grid-row:{{ cell.row }};grid-column:{{ cell.col }}"></div>{% endif %}
+                    {% endfor %}
+                    {% for course in courses %}
+                    <button type="button" class="course-block category-{{ course.category }}" style="grid-column:{{ course.col }};grid-row:{{ course.row }} / span {{ course.span }}" {% if course.official %}data-offering-url="{% url 'courses:offering_detail' course.offering_id %}"{% else %}data-edit-course="{{ course.id }}"{% endif %} title="{{ course.name }} {{ course.start_label }}–{{ course.end_label }}，{{ course.room }}">
+                        <strong>{{ course.name }}</strong>
+                        <span>{{ course.start_label }}–{{ course.end_label }}</span>
+                        {% if course.span > 1 and course.room %}<small>{{ course.room }}</small>{% endif %}
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="legend">{% for key, label in categories %}<span><i class="legend-dot category-{{ key }}"></i>{{ label }}</span>{% endfor %}</div>
+        </section>
+        <aside class="panel course-list">
+            <div class="panel-heading"><div><h2>課程清單</h2><p>共 {{ course_count }} 門課程</p></div><button class="icon-btn" type="button" data-add-course aria-label="新增課程">+</button></div>
+            <div class="course-items">
+            {% for course in courses %}
+                <button type="button" class="course-list-item" {% if course.official %}data-offering-url="{% url 'courses:offering_detail' course.offering_id %}"{% else %}data-edit-course="{{ course.id }}"{% endif %}>
+                    <span class="list-marker category-{{ course.category }}"></span>
+                    <span class="list-content"><strong>{{ course.name }}</strong><small>{{ course.day_name }} {{ course.start_label }}–{{ course.end_label }}{% if course.room %} · {{ course.room }}{% endif %}</small></span>
+                    <span class="credit-tag">{% if course.official %}既有 · {% endif %}{{ course.credits }} 學分</span>
+                </button>
+            {% empty %}
+                <div class="empty-state"><strong>這學期還沒有課程</strong><p>新增第一門課，開始規劃你的課表。</p><button type="button" class="btn btn-primary btn-small" data-add-course>新增課程</button></div>
+            {% endfor %}
+            </div>
+            {% if account_mode and personal_count or not account_mode and courses %}
+            <form method="post" class="clear-form" id="clear-form" {% if account_mode %}data-personal="true"{% endif %}>{% csrf_token %}<input type="hidden" name="action" value="clear"><input type="hidden" name="semester" value="{{ semester }}"><button type="submit" class="text-button">{% if account_mode %}清空自訂課程{% else %}清空本學期課表{% endif %}</button></form>
+            {% endif %}
+        </aside>
+    </div>
+    <p class="storage-note">{% if account_mode %}課表已儲存至你的帳號。舊版選課的多個上課時段僅計算一次學分；自訂課程以每筆時段計算，重複時段請避免重複填入學分。{% else %}此為訪客試用，資料暫存於瀏覽器工作階段；登入後可匯入本學期課表。{% endif %}</p>
+</section>
+
+<dialog id="course-dialog" class="course-dialog" aria-labelledby="dialog-title">
+    <form method="post" id="course-form">
+        {% csrf_token %}
+        <input type="hidden" name="semester" value="{{ semester }}">
+        <input type="hidden" name="action" value="save" id="form-action">
+        <input type="hidden" name="course_id" id="course-id">
+        <div class="dialog-heading"><div><h2 id="dialog-title">新增課程</h2><p>設定課程資訊及每週上課時間。</p></div><button type="button" class="icon-btn" data-close-dialog aria-label="關閉">×</button></div>
+        {% if errors %}<div class="notice error" id="form-errors" role="alert"><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+        <div class="form-grid">
+            <label class="full"><span>課程名稱 <span class="required">*</span></span><input name="name" id="course-name" maxlength="80" placeholder="例如：資料庫管理" required></label>
+            <label>授課教師<input name="teacher" id="course-teacher" maxlength="60" placeholder="教師姓名"></label>
+            <label>教室<input name="room" id="course-room" maxlength="60" placeholder="例如：A301"></label>
+            <label>課程類別<select name="category" id="course-category">{% for key, label in categories %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+            <label>學分<input name="credits" id="course-credits" type="number" min="0" max="10" step="0.5" value="3" required></label>
+            <label class="full">星期<select name="day" id="course-day">{% for day in days %}<option value="{{ forloop.counter0 }}">{{ day }}</option>{% endfor %}</select></label>
+            <label>開始時間<select name="start" id="course-start">{% for slot in slots %}<option value="{{ slot.hour }}">{{ slot.label }}</option>{% endfor %}</select></label>
+            <label>結束時間<select name="end" id="course-end">{% for hour in end_slots %}<option value="{{ hour }}">{{ hour }}:00</option>{% endfor %}</select></label>
+        </div>
+        <div id="client-error" class="notice error" role="alert" hidden></div>
+        <div class="dialog-footer"><button type="button" id="delete-course" class="text-button danger" hidden>刪除課程</button><div class="dialog-actions"><button type="button" class="btn btn-secondary" data-close-dialog>取消</button><button type="submit" class="btn btn-primary">儲存課程</button></div></div>
+    </form>
+</dialog>
+{{ courses|json_script:"course-data" }}
+{{ editor|json_script:"course-editor-data" }}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/src/courses.js' %}" defer></script>{% endblock %}
