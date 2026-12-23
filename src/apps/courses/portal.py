@@ -15,7 +15,7 @@ from django.views.decorators.http import require_http_methods
 from . import forms as pf
 from .models import PersonalCourse, Semester, Event, StudyTask
 from .services import current_semester, official_meetings, conflict, today
-from .views import CourseForm as GuestCourseForm, SESSION_KEY, CATEGORIES, HOURS as GUEST_HOURS, DAYS as GUEST_DAYS, _number
+from .views import CourseForm, CATEGORIES, HOURS, DAYS, _number
 
 signed_in = login_required(login_url="schedify:login")
 
@@ -52,7 +52,7 @@ def timetable_items(user,semester):
         cards.append(dict(id=f"official-{m.pk}",name=c.name+" "+o.section,teacher="、".join(t.get_full_name() or t.username for t in o.teachers.all()),room=m.room.display_name,day=m.day,start=m.start,end=m.end,credits=_number(c.credits),category=c.category.style,category_name=c.category.name,official=True,offering_id=o.pk))
     cards.sort(key=lambda c:(c["day"],c["start"],c["name"]))
     for c in cards:
-        c.update(day_name=GUEST_DAYS[c["day"]],start_label=f"{c['start']:02}:00",end_label=f"{c['end']:02}:00",col=c["day"]+2,row=c["start"]-GUEST_HOURS[0]+2,span=c["end"]-c["start"])
+        c.update(day_name=DAYS[c["day"]],start_label=f"{c['start']:02}:00",end_label=f"{c['end']:02}:00",col=c["day"]+2,row=c["start"]-HOURS[0]+2,span=c["end"]-c["start"])
     return cards,meetings
 
 
@@ -73,21 +73,10 @@ def account_timetable(request):
         if action=="delete" and target:
             target.delete();messages.success(request,"自訂課程已刪除。")
         elif action=="clear":
-            personal.delete();messages.success(request,"本學期自訂課程已清空，正式選課仍保留。")
-        elif action=="import":
-            imported=skipped=0
-            guest=request.session.get(SESSION_KEY,{}).get(semester.code,[])
-            for c in guest:
-                f=GuestCourseForm(c)
-                if not f.is_valid(): skipped+=1;continue
-                data=f.cleaned_data
-                if conflict(request.user,semester,data["day"],data["start"],data["end"]):
-                    skipped+=1;continue
-                PersonalCourse.objects.create(user=request.user,semester=semester,**data);imported+=1
-            messages.success(request,f"已匯入 {imported} 筆訪客課程，跳過 {skipped} 筆重複或衝堂資料。")
+            personal.delete();messages.success(request,"本學期自訂課程已清空，選課中心紀錄仍保留。")
         elif action=="save" and (not course_id or target):
-            f=GuestCourseForm(request.POST)
-            editor={key:request.POST.get(key,"") for key in GuestCourseForm.base_fields};editor["id"]=course_id
+            f=CourseForm(request.POST)
+            editor={key:request.POST.get(key,"") for key in CourseForm.base_fields};editor["id"]=course_id
             if not f.is_valid():
                 errors=[str(e) for flist in f.errors.values() for e in flist]
             else:
@@ -107,13 +96,13 @@ def account_timetable(request):
     cards,meetings=timetable_items(request.user,semester)
     official={m.offering_id:m.offering.course.credits for m in meetings}
     total_credits=sum(official.values(),Decimal(0))+sum((p.credits for p in personal),Decimal(0))
-    cells=[dict(day=d,hour=h,col=d+2,row=h-GUEST_HOURS[0]+2,
-                available=not any(c["day"]==d and c["start"]<=h<c["end"] for c in cards)) for h in GUEST_HOURS for d in range(5)]
-    context=dict(terms=[(str(s.pk),str(s)) for s in Semester.objects.all()],semester=str(semester.pk),days=GUEST_DAYS,
-        slots=[dict(hour=h,label=f"{h:02}:00",row=h-GUEST_HOURS[0]+2) for h in GUEST_HOURS],end_slots=range(9,19),
+    cells=[dict(day=d,hour=h,col=d+2,row=h-HOURS[0]+2,
+                available=not any(c["day"]==d and c["start"]<=h<c["end"] for c in cards)) for h in HOURS for d in range(5)]
+    context=dict(terms=[(str(s.pk),str(s)) for s in Semester.objects.all()],semester=str(semester.pk),days=DAYS,
+        slots=[dict(hour=h,label=f"{h:02}:00",row=h-HOURS[0]+2) for h in HOURS],end_slots=range(9,19),
         cells=cells,courses=cards,course_count=len(official)+personal.count(),total_credits=_number(total_credits),
         total_hours=sum(c["span"] for c in cards),categories=CATEGORIES.items(),errors=errors,editor=editor,
-        account_mode=True,personal_count=personal.count(),can_import=bool(request.session.get(SESSION_KEY,{}).get(semester.code)))
+        personal_count=personal.count())
     return render(request,"courses/index.html",context)
 
 

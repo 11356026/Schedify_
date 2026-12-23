@@ -30,7 +30,7 @@
     </div>
 </div></section>
 <section class="portal-wrap home-dashboard">
-<div class="page-head"><div><h1>課表總覽</h1><p>{{ today|date:"Y-m-d" }}　{% if semester %}{{ semester }}{% endif %}</p></div><div class="btn-row">{% if user.is_authenticated %}<a class="p-btn primary" href="{% url 'courses:timetable' %}">我的課表 →</a>{% else %}<a class="p-btn primary" href="{% url 'schedify:register' %}">註冊學生帳號</a><a class="p-btn secondary" href="{% url 'courses:index' %}">訪客試用</a>{% endif %}</div></div>
+<div class="page-head"><div><h1>課表總覽</h1><p>{{ today|date:"Y-m-d" }}　{% if semester %}{{ semester }}{% endif %}</p></div><div class="btn-row">{% if user.is_authenticated %}<a class="p-btn primary" href="{% url 'courses:timetable' %}">我的課表 →</a>{% else %}<a class="p-btn primary" href="{% url 'schedify:register' %}">註冊學生帳號</a><a class="p-btn secondary" href="{% url 'schedify:login' %}">學生登入</a>{% endif %}</div></div>
 {% if messages %}<div class="flash-list">{% for m in messages %}<div class="flash {{ m.tags }}">{{ m }}</div>{% endfor %}</div>{% endif %}
 <div class="detail-grid">
 <div class="portal-card"><div class="card-heading"><h2>近期作業與考試</h2><a class="p-btn small secondary" href="{% url 'courses:tasks' %}">全部事項</a></div>{% if user.is_authenticated %}{% if overdue_count %}<p class="flash error">有 {{ overdue_count }} 項逾期未完成的事項。</p>{% endif %}{% for task in upcoming %}<a class="line-item upcoming-link" href="{% url 'courses:task_edit' task.pk %}"><strong>{{ task.title }}</strong><span>{{ task.get_kind_display }} · {{ task.due_date|date:"m/d" }}{% if task.course_name %} · {{ task.course_name }}{% endif %}</span></a>{% empty %}<p class="muted">未來七天沒有待辦事項。</p>{% endfor %}{% else %}<p class="muted">登入後即可記錄作業、考試及查看近期截止期限。</p>{% endif %}</div>

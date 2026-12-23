@@ -1,10 +1,3 @@
-{% extends 'base.html' %}
-{% load static %}
-
-{% block title %}Try | Schedify{% endblock title %}
-
-{% block content %}
-{% endblock content %}
-
-{% block extra_js %}
-{% endblock extra_js %}
+{% extends 'courses/portal_base.html' %}
+{% block title %}我的課表 | Schedify{% endblock %}
+{% block portal %}<a class="p-btn primary" href="{% url 'courses:timetable' %}">我的課表</a>{% endblock %}

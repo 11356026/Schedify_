@@ -28,9 +28,7 @@
     {% endif %}
 
     <div class="portal-tabs">
-    {% if account_mode %}<a class="tab active" href="{% url 'courses:timetable' %}?semester={{ semester }}">我的課表</a><a class="tab" href="{% url 'courses:catalog' %}?semester={{ semester }}">選課中心</a><a class="tab" href="{% url 'courses:course_list' %}?semester={{ semester }}">課程管理</a><a class="tab" href="{% url 'courses:calendar' %}">行事曆</a>
-      {% if can_import %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="import"><input type="hidden" name="semester" value="{{ semester }}"><button class="tab" type="submit">匯入訪客課表</button></form>{% endif %}
-    {% else %}<div class="guest-notice">訪客試用 · <a href="{% url 'schedify:login' %}">登入後可儲存至個人帳號</a></div>{% endif %}
+    <a class="tab active" href="{% url 'courses:timetable' %}?semester={{ semester }}">我的課表</a><a class="tab" href="{% url 'courses:catalog' %}?semester={{ semester }}">選課中心</a><a class="tab" href="{% url 'courses:course_list' %}?semester={{ semester }}">課程管理</a><a class="tab" href="{% url 'courses:calendar' %}">行事曆</a>
     </div>
     <div class="stats">
         <div class="stat-card"><div class="stat-icon">課</div><div><p>本學期課程</p><strong>{{ course_count }} <small>門</small></strong></div></div>
@@ -81,12 +79,12 @@
                 <div class="empty-state"><strong>這學期還沒有課程</strong><p>新增第一門課，開始規劃你的課表。</p><button type="button" class="btn btn-primary btn-small" data-add-course>新增課程</button></div>
             {% endfor %}
             </div>
-            {% if account_mode and personal_count or not account_mode and courses %}
-            <form method="post" class="clear-form" id="clear-form" {% if account_mode %}data-personal="true"{% endif %}>{% csrf_token %}<input type="hidden" name="action" value="clear"><input type="hidden" name="semester" value="{{ semester }}"><button type="submit" class="text-button">{% if account_mode %}清空自訂課程{% else %}清空本學期課表{% endif %}</button></form>
+            {% if personal_count %}
+            <form method="post" class="clear-form" id="clear-form" data-personal="true">{% csrf_token %}<input type="hidden" name="action" value="clear"><input type="hidden" name="semester" value="{{ semester }}"><button type="submit" class="text-button">清空自訂課程</button></form>
             {% endif %}
         </aside>
     </div>
-    <p class="storage-note">{% if account_mode %}課表已儲存至你的帳號。選課中心課程的多個上課時段僅計算一次學分；自訂課程以每筆時段計算，重複時段請避免重複填入學分。{% else %}此為訪客試用，資料暫存於瀏覽器工作階段；登入後可匯入本學期課表。{% endif %}</p>
+    <p class="storage-note">課表已儲存至你的帳號。選課中心課程的多個上課時段僅計算一次學分；自訂課程以每筆時段計算，重複時段請避免重複填入學分。</p>
 </section>
 
 <dialog id="course-dialog" class="course-dialog" aria-labelledby="dialog-title">

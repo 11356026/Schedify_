@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Count, Prefetch
+from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
@@ -42,7 +42,10 @@ def catalog_list(request):
             .annotate(enrolled_count=Count("enrollments", distinct=True))) if semester else Offering.objects.none()
     selected_ids = set(Enrollment.objects.filter(student=request.user, offering__semester=semester)
                        .values_list("offering_id", flat=True))
-    all_offerings = list(base)
+    # Archive unverified seed records without deleting any student enrollment.
+    archived = Q(course__code__istartswith="DEMO-") | Q(course__code__iexact="DEMO")
+    all_offerings = list(base.filter(~archived | Q(pk__in=selected_ids)))
+    published_count = sum(not o.course.archived_example for o in all_offerings)
     selected = [o for o in all_offerings if o.pk in selected_ids]
     categories = sorted({(o.course.category_id, o.course.category.name) for o in all_offerings}, key=lambda x: x[1])
     selected_course_ids = {o.course_id for o in selected}
@@ -79,12 +82,12 @@ def catalog_list(request):
         if state == "available" and (chosen or reason):
             continue
         rows.append(dict(o=o, meetings=meetings, teacher=teacher, chosen=chosen, remaining=remaining,
-                         reason=reason, demo=o.course.code.startswith("DEMO-")))
+                         reason=reason, archived=o.course.archived_example))
     return render(request, "courses/catalog.html", dict(
         semester=semester, terms=terms, rows=rows, categories=categories, category=category,
         q=q, day=day, state=state, days=[(str(i), d) for i, d in enumerate(("週一","週二","週三","週四","週五"))],
         selected_count=len(selected), selected_credits=sum((o.course.credits for o in selected), Decimal(0)),
-        offering_count=len(all_offerings), has_demo=any(o.course.code.startswith("DEMO-") for o in all_offerings)))
+        offering_count=published_count))
 
 
 @signed_in
@@ -112,6 +115,9 @@ def change_enrollment(request, pk):
     # Duplicate add requests are safe; the database also enforces unique student/offering.
     if existing.exists():
         messages.info(request, "你已選擇這門課程。")
+        return redirect(back)
+    if offering.course.archived_example:
+        messages.error(request, "此開課紀錄已停止提供加選。")
         return redirect(back)
     if Enrollment.objects.filter(student=request.user, offering__semester=semester,
                                  offering__course_id=offering.course_id).exists():

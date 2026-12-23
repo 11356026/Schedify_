@@ -11,7 +11,7 @@
 <label class="checkline"><input type="checkbox" name="remember"> 保持登入</label>
 <button class="p-btn primary full-width" type="submit">登入</button>
 </form>
-<p class="auth-bottom">還沒有帳號？ <a href="{% url 'schedify:register' %}">立即註冊</a></p><p class="auth-bottom"><a href="{% url 'courses:index' %}">訪客試用課表 →</a></p>
+<p class="auth-bottom">還沒有帳號？ <a href="{% url 'schedify:register' %}">立即註冊</a></p>
 </section>
 {% endblock %}
 {% block extra_js %}<script>document.getElementById("toggle-password").addEventListener("click",function(){const input=document.getElementById("id_password");const show=input.type==="password";input.type=show?"text":"password";this.textContent=show?"隱藏":"顯示";this.setAttribute("aria-pressed",String(show));});</script>{% endblock %}

@@ -74,6 +74,9 @@ class Course(models.Model):
         constraints = [models.CheckConstraint(condition=Q(credits__gte=0, credits__lte=10), name="course_credit_bounds")]
     def __str__(self): return f"{self.code} · {self.name}"
     @property
+    def archived_example(self):
+        return self.code.upper() == "DEMO" or self.code.upper().startswith("DEMO-")
+    @property
     def display_code(self):
         return self.code.removeprefix("DEMO-")
     @property

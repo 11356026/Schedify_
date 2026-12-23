@@ -22,7 +22,7 @@ def index_view(request):
     todays=[c for c in cards if c["day"]==current.weekday() and semester and semester.starts_on<=current<=semester.ends_on]
     pending=StudyTask.objects.filter(owner=request.user,completed=False) if request.user.is_authenticated else StudyTask.objects.none()
     upcoming=pending.filter(due_date__lte=current+timedelta(days=7))[:5]
-    context=dict(cta_items=[dict(label="About",url=reverse("schedify:about")),dict(label="Try",url=reverse("courses:index"))],
+    context=dict(cta_items=[dict(label="About",url=reverse("schedify:about")),dict(label="My Schedule" if request.user.is_authenticated else "Login",url=reverse("courses:timetable" if request.user.is_authenticated else "schedify:login"))],
                  upcoming=upcoming,overdue_count=pending.filter(due_date__lt=current).count(),semester=semester,todays=todays,
                  today=current,course_count=len(cards))
     return render(request,"schedify/index.html",context)
@@ -35,7 +35,7 @@ def about_view(request):
 
 @require_http_methods(["GET"])
 def demo_view(request):
-    return redirect("courses:index")
+    return redirect("courses:timetable")
 
 
 @require_http_methods(["GET","POST"])

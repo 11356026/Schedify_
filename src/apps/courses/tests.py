@@ -1,37 +1,55 @@
 from django.test import Client, TestCase
 from django.urls import reverse
-
-from .views import SESSION_KEY, semester_options
+from datetime import timedelta
+from django.contrib.auth import get_user_model
+from .models import Profile, PersonalCourse, StudyTask, Event, Course, Category, Offering, Meeting, Room, Enrollment, Semester
+from .services import today, ensure_semesters, current_semester
 
 
 class TimetableTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        ensure_semesters()
+        cls.term = current_semester()
+        cls.other = Semester.objects.exclude(pk=cls.term.pk).first()
+        cls.user = get_user_model().objects.create_user("timetable-student")
+        cls.other_user = get_user_model().objects.create_user("other-student")
+
     def setUp(self):
         self.url = reverse("courses:index")
-        self.term, terms = semester_options()
-        self.other = next(v for v, _ in terms if v != self.term)
-        self.client.get(self.url)
-        self.data = dict(action="save", semester=self.other, name="測試課程",
+        self.client.force_login(self.user)
+        self.data = dict(action="save", semester=self.other.pk, name="測試課程",
                          teacher="教師", room="A101", day=1, start=8, end=10,
                          credits="2.5", category="required")
 
     def courses(self):
-        return self.client.session[SESSION_KEY].get(self.other, [])
+        return list(PersonalCourse.objects.filter(user=self.user, semester=self.other))
 
-    def test_pages(self):
-        for name in ("schedify:index", "schedify:login", "courses:index"):
-            self.assertEqual(self.client.get(reverse(name)).status_code, 200)
-        self.assertContains(self.client.get(self.url), "我的課表")
-        self.assertGreater(len(self.client.session[SESSION_KEY][self.term]), 0)
+    def test_pages_and_blank_new_account(self):
+        anon = Client()
+        for name in ("schedify:index", "schedify:login", "schedify:register", "schedify:about"):
+            r = anon.get(reverse(name))
+            self.assertEqual(r.status_code, 200)
+            self.assertNotContains(r, "訪客試用")
+            self.assertNotContains(r, ">Try<")
+        for name in ("courses:index", "courses:timetable", "courses:export", "courses:catalog"):
+            r = anon.get(reverse(name))
+            self.assertEqual(r.status_code, 302)
+            self.assertIn(reverse("schedify:login"), r.url)
+        self.assertEqual(anon.get(reverse("schedify:demo"), follow=True).redirect_chain[-1][0].split("?")[0], reverse("schedify:login"))
+        self.assertEqual(self.client.get(self.url).context["course_count"], 0)
+        self.assertContains(self.client.get(self.url), "這學期還沒有課程")
+        self.assertNotIn("schedify_timetables_v1", anon.session)
 
     def test_add_edit_delete_and_persistence(self):
-        self.assertRedirects(self.client.post(self.url, self.data), f"{self.url}?semester={self.other}")
-        self.assertContains(self.client.get(self.url, {"semester": self.other}), "測試課程")
+        self.assertRedirects(self.client.post(self.url, self.data), f"{reverse('courses:timetable')}?semester={self.other.pk}")
+        self.assertContains(self.client.get(self.url, {"semester": self.other.pk}), "測試課程")
         course = self.courses()[0]
-        self.assertEqual(course["credits"], "2.5")
-        self.client.post(self.url, dict(self.data, course_id=course["id"], name="修改後名稱"))
-        self.assertEqual(self.courses()[0]["name"], "修改後名稱")
+        self.assertEqual(str(course.credits), "2.5")
+        self.client.post(self.url, dict(self.data, course_id=course.pk, name="修改後名稱"))
+        self.assertEqual(self.courses()[0].name, "修改後名稱")
         self.assertEqual(len(self.courses()), 1)
-        self.client.post(self.url, {"action": "delete", "semester": self.other, "course_id": course["id"]})
+        self.client.post(self.url, {"action": "delete", "semester": self.other.pk, "course_id": course.pk})
         self.assertEqual(self.courses(), [])
 
     def test_overlap_and_adjacent(self):
@@ -52,25 +70,30 @@ class TimetableTests(TestCase):
 
     def test_isolation_and_export(self):
         self.client.post(self.url, dict(self.data, name="=1+1"))
-        self.assertEqual(Client().get(self.url, {"semester": self.other}).context["course_count"], 0)
-        response = self.client.get(reverse("courses:export"), {"semester": self.other})
+        other = Client()
+        other.force_login(self.other_user)
+        self.assertEqual(other.get(self.url, {"semester": self.other.pk}).context["course_count"], 0)
+        response = self.client.get(reverse("courses:export"), {"semester": self.other.pk})
         self.assertIn("'=1+1", response.content.decode("utf-8-sig"))
         self.assertIn("2.5", response.content.decode("utf-8-sig"))
+        self.assertNotIn("=1+1", other.get(reverse("courses:export"), {"semester": self.other.pk}).content.decode("utf-8-sig"))
 
     def test_clear(self):
         self.client.post(self.url, self.data)
-        self.client.post(self.url, {"action":"clear","semester":self.other})
+        self.client.post(self.url, dict(self.data, semester=self.term.pk))
+        self.client.post(self.url, {"action":"clear","semester":self.other.pk})
         self.assertEqual(self.courses(), [])
-        self.assertGreater(len(self.client.session[SESSION_KEY][self.term]), 0)
+        self.assertTrue(PersonalCourse.objects.filter(user=self.user, semester=self.term).exists())
 
     def test_csrf(self):
-        self.assertEqual(Client(enforce_csrf_checks=True).post(self.url, self.data).status_code, 403)
+        c = Client(enforce_csrf_checks=True)
+        c.force_login(self.user)
+        self.assertEqual(c.post(self.url, self.data).status_code, 403)
 
-
-from datetime import timedelta
-from django.contrib.auth import get_user_model
-from .models import Profile, PersonalCourse, StudyTask, Event, Course, Category, Offering, Meeting, Room, Enrollment
-from .services import today, ensure_semesters, current_semester
+    def test_anonymous_mutations_rejected(self):
+        anon = Client()
+        self.assertEqual(anon.post(self.url, self.data).status_code, 302)
+        self.assertEqual(PersonalCourse.objects.count(), 0)
 
 
 class StudentPortalTests(TestCase):
@@ -225,16 +248,14 @@ class StudentPortalTests(TestCase):
         secure.force_login(self.a)
         self.assertEqual(secure.post(self.url("task_create"),{"title":"x"}).status_code,403)
 
-    def test_guest_import_explicit(self):
+    def test_legacy_guest_import_disabled(self):
         self.login_as(self.a)
-        self.assertEqual(PersonalCourse.objects.filter(user=self.a).count(),0)
-        guest_item=dict(self.form,id="guest-1")
         session=self.client.session
-        session[SESSION_KEY]={self.sem.code:[guest_item]}; session.save()
+        session["schedify_timetables_v1"]={self.sem.code:[dict(self.form,id="guest-1")]}
+        session.save()
+        self.assertNotContains(self.client.get(self.url("timetable")), "匯入訪客課表")
         self.client.post(self.url("timetable"),dict(action="import",semester=self.sem.pk))
-        self.assertEqual(PersonalCourse.objects.filter(user=self.a).count(),1)
-        self.client.post(self.url("timetable"),dict(action="import",semester=self.sem.pk))
-        self.assertEqual(PersonalCourse.objects.filter(user=self.a).count(),1)
+        self.assertEqual(PersonalCourse.objects.filter(user=self.a).count(),0)
 
 
 class SharedCatalogTests(TestCase):
@@ -250,6 +271,16 @@ class SharedCatalogTests(TestCase):
         cls.db = Offering.objects.get(semester=cls.sem, course__code="DEMO-DB101")
         cls.python = Offering.objects.get(semester=cls.sem, course__code="DEMO-PY104")
         cls.network = Offering.objects.get(semester=cls.sem, course__code="DEMO-CN103")
+        # Use seeded data only inside the isolated test database, then designate
+        # fixtures as imported courses to exercise active selection.
+        for course in Course.objects.filter(code__startswith="DEMO-"):
+            course.code=course.code.removeprefix("DEMO-")
+            course.description=""
+            course.save(update_fields=["code","description"])
+        for room in Room.objects.filter(name__startswith="示範教室 "):
+            room.name=room.display_name
+            room.save(update_fields=["name"])
+
 
     def catalog(self, client=None, data=None):
         return (client or self.client).get(reverse("courses:catalog"), data or {})
@@ -258,17 +289,16 @@ class SharedCatalogTests(TestCase):
         return (client or self.client).post(reverse("courses:catalog_enrollment", args=[offering.pk]),
                                             {"action": action}, follow=True)
 
-    def test_catalog_filter_and_seed_idempotency(self):
+    def test_catalog_filter(self):
         from django.core.management import call_command
         self.client.force_login(self.a)
         self.assertEqual(self.catalog().context["offering_count"], 8)
-        self.assertContains(self.catalog(), "僅供個人課表規劃")
+        self.assertContains(self.catalog(), "不會變更學校選課結果")
         self.assertNotContains(self.catalog(), "示範")
         self.assertNotContains(self.catalog(), "DEMO-")
         self.assertContains(self.catalog(data={"q":"DB101"}), "資料庫管理")
         self.assertEqual(len(self.catalog(data={"q":"DB101"}).context["rows"]), 1)
         self.assertEqual(len(self.catalog(data={"day":"0"}).context["rows"]), 3)
-        call_command("seed_catalog", verbosity=0)
         self.assertEqual(Offering.objects.filter(semester=self.sem).count(), 8)
         self.assertEqual(Enrollment.objects.count(), 0)
 
@@ -347,3 +377,28 @@ class SharedCatalogTests(TestCase):
         self.assertContains(self.change(o), "尚未安排上課時段")
         self.assertContains(self.change(self.db, "arbitrary"), "無效的選課操作")
         self.assertEqual(Enrollment.objects.count(),0)
+
+    def test_archived_examples_hidden_and_enrollment_protected(self):
+        from django.core.management import call_command
+        call_command("seed_catalog", verbosity=0)
+        archive = Offering.objects.get(course__code="DEMO-DB101", semester=self.sem)
+        self.client.force_login(self.a)
+        self.assertEqual(self.catalog().context["offering_count"], 8)
+        self.assertNotIn(archive.pk, [row["o"].pk for row in self.catalog().context["rows"]])
+        self.assertContains(self.change(archive), "已停止提供加選")
+        self.assertFalse(Enrollment.objects.filter(offering=archive).exists())
+        Enrollment.objects.create(student=self.a, offering=archive)
+        self.assertContains(self.catalog(), "既有紀錄（停止加選）")
+        self.assertContains(self.client.get(reverse("courses:timetable")), archive.course.name)
+        other = Client(); other.force_login(self.b)
+        self.assertNotIn(archive.pk, [row["o"].pk for row in self.catalog(other).context["rows"]])
+        self.change(archive, "drop", other)
+        self.assertTrue(Enrollment.objects.filter(student=self.a, offering=archive).exists())
+        self.change(archive, "drop")
+        self.assertFalse(Enrollment.objects.filter(student=self.a, offering=archive).exists())
+        self.assertTrue(Offering.objects.filter(pk=archive.pk).exists())
+
+    def test_catalog_no_offerings(self):
+        self.client.force_login(self.a)
+        other = Semester.objects.exclude(pk=self.sem.pk).first()
+        self.assertContains(self.catalog(data={"semester":other.pk}), "尚未匯入開課清單")
