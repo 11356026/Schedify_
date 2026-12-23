@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, portal, student
+from . import views, portal, student, catalog
 app_name = "courses"
 urlpatterns = [
     path("",views.index_view,name="index"),
@@ -9,7 +9,8 @@ urlpatterns = [
     path("my-courses/new/",student.personal_edit,name="personal_create"),
     path("my-courses/<int:pk>/edit/",student.personal_edit,name="personal_edit"),
     path("my-courses/<int:pk>/delete/",student.personal_delete,name="personal_delete"),
-    path("catalog/",student.catalog_alias,name="catalog"),
+    path("catalog/",catalog.catalog_list,name="catalog"),
+    path("catalog/<int:pk>/enrollment/",catalog.change_enrollment,name="catalog_enrollment"),
     path("scheduling/",student.scheduling_alias,name="scheduling"),
     path("offering/<int:pk>/",student.legacy_offering,name="offering_detail"),
     path("offering/<int:pk>/enrollment/",student.legacy_drop,name="enrollment"),

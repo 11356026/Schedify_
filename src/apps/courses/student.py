@@ -181,17 +181,14 @@ def legacy_offering(request,pk):
 
 @signed_in
 @require_POST
+@transaction.atomic
 def legacy_drop(request,pk):
+    get_user_model().objects.select_for_update().get(pk=request.user.pk)
     selected=get_object_or_404(Enrollment,student=request.user,offering_id=pk)
     sem=selected.offering.semester
     if request.POST.get("action")=="drop":
-        selected.delete();messages.success(request,"已移除此舊版選課紀錄。")
+        selected.delete();messages.success(request,"已退選課程。")
     return redirect(term_url(sem))
-
-
-@signed_in
-def catalog_alias(request):
-    return redirect(term_url(current_semester(request.GET.get("semester"))))
 
 
 @signed_in

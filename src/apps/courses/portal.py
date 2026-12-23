@@ -5,6 +5,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models.deletion import ProtectedError
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -56,6 +58,7 @@ def timetable_items(user,semester):
 
 @signed_in
 @require_http_methods(["GET","POST"])
+@transaction.atomic
 def account_timetable(request):
     semester=term_for(request)
     errors=[];editor=None
@@ -63,6 +66,7 @@ def account_timetable(request):
         return render(request,"courses/no_semester.html")
     personal=PersonalCourse.objects.filter(user=request.user,semester=semester)
     if request.method=="POST":
+        get_user_model().objects.select_for_update().get(pk=request.user.pk)
         action=request.POST.get("action")
         course_id=request.POST.get("course_id","")
         target=personal.filter(pk=course_id).first() if course_id.isdigit() else None
@@ -175,7 +179,7 @@ def report_data(request,semester):
     stats=[("本學期課程",len(official)+personal.count(),"門"),
            ("修習學分",_number(sum(official.values(),Decimal(0))+sum((p.credits for p in personal),Decimal(0))),"學分"),
            ("每週上課時數",sum(c["span"] for c in cards),"小時")]
-    rows=[[c["name"],c["day_name"],c["start_label"],c["end_label"],c["room"],c["credits"],"舊版選課" if c["official"] else "自訂課程"] for c in cards]
+    rows=[[c["name"],c["day_name"],c["start_label"],c["end_label"],c["room"],c["credits"],"選課中心" if c["official"] else "自訂課程"] for c in cards]
     return stats,rows,[]
 
 

@@ -1,0 +1,40 @@
+{% extends 'courses/portal_base.html' %}
+{% block title %}選課中心 | Schedify{% endblock %}
+{% block portal %}
+<div class="page-head">
+  <div><h1>選課中心</h1><p>查詢開課清單、加選或退選，即時同步個人課表。</p></div>
+  <div class="btn-row"><a class="p-btn secondary" href="{% url 'courses:course_list' %}{% if semester %}?semester={{ semester.pk }}{% endif %}">我的課程</a><a class="p-btn primary" href="{% url 'courses:timetable' %}{% if semester %}?semester={{ semester.pk }}{% endif %}">查看課表 →</a></div>
+</div>
+{% if has_demo %}<div class="flash">目前包含示範開課，供課表規劃與加退選測試；並非學校正式選課系統。</div>{% endif %}
+<div class="stats-strip">
+  <div><span>本學期開課班別</span><strong>{{ offering_count }} <small>班</small></strong></div>
+  <div><span>已選課程</span><strong>{{ selected_count }} <small>門</small></strong></div>
+  <div><span>已選學分（不含自訂）</span><strong>{{ selected_credits|floatformat:"-1" }} <small>學分</small></strong></div>
+</div>
+<form class="filter-bar" method="get">
+  <label>學期<select name="semester">{% for s in terms %}<option value="{{ s.pk }}"{% if s == semester %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+  <label>課程分類<select name="category"><option value="">全部分類</option>{% for cid, label in categories %}<option value="{{ cid }}"{% if category == cid|stringformat:"s" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label>星期<select name="day"><option value="">全部星期</option>{% for value,label in days %}<option value="{{ value }}"{% if day == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label>選課狀態<select name="state"><option value="">全部課程</option><option value="selected"{% if state == 'selected' %} selected{% endif %}>已選課程</option><option value="available"{% if state == 'available' %} selected{% endif %}>可加選</option></select></label>
+  <label>關鍵字<input name="q" value="{{ q }}" placeholder="課程、代碼、教師、教室"></label>
+  <button class="p-btn primary" type="submit">查詢</button><a class="p-btn secondary" href="{% url 'courses:catalog' %}{% if semester %}?semester={{ semester.pk }}{% endif %}">清除篩選</a>
+</form>
+<div class="portal-card">
+  <div class="card-heading"><h2>{{ semester|default:"開課清單" }}</h2><span class="muted">顯示 {{ rows|length }} 班</span></div>
+  <div class="table-scroll"><table class="data-table">
+    <thead><tr><th>課程／代碼</th><th>分類</th><th>上課時段／教室</th><th>學分</th><th>剩餘名額</th><th>選課狀態</th></tr></thead>
+    <tbody>
+    {% for row in rows %}<tr>
+      <td><strong>{{ row.o.course.name }}</strong><small>{{ row.o.course.code }} · {{ row.o.section }} 班{% if row.demo %} · 示範{% endif %}</small>{% if row.teacher %}<small>{{ row.teacher }}</small>{% endif %}</td>
+      <td><span class="status">{{ row.o.course.category.name }}</span></td>
+      <td>{% for m in row.meetings %}<div class="meeting-line">{{ m.get_day_display }} {{ m.start|stringformat:"02d" }}:00–{{ m.end|stringformat:"02d" }}:00<small>{{ m.room.name }}</small></div>{% empty %}<span class="muted">尚未排課</span>{% endfor %}</td>
+      <td>{{ row.o.course.credits|floatformat:"-1" }}</td><td>{{ row.remaining }} / {{ row.o.capacity }}</td>
+      <td>{% if row.chosen %}<div class="btn-row"><span class="status" style="background:#e9f1eb;color:#245b38">已加選</span><form method="post" action="{% url 'courses:catalog_enrollment' row.o.pk %}">{% csrf_token %}<button class="p-btn small secondary danger-link" name="action" value="drop" type="submit">退選</button></form></div>
+      {% elif row.reason %}<span class="status" title="{{ row.reason }}">{{ row.reason }}</span>
+      {% else %}<form method="post" action="{% url 'courses:catalog_enrollment' row.o.pk %}">{% csrf_token %}<button class="p-btn small primary" name="action" value="add" type="submit">＋ 加選</button></form>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="6" class="empty">沒有符合條件的開課班別。請切換學期或清除篩選。</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+<p class="muted">同一課程不能重複加選。系統會檢查個人課表衝堂與名額；退選只會移除你的選課紀錄，不會影響其他學生。</p>
+{% endblock %}

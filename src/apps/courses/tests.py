@@ -235,3 +235,110 @@ class StudentPortalTests(TestCase):
         self.assertEqual(PersonalCourse.objects.filter(user=self.a).count(),1)
         self.client.post(self.url("timetable"),dict(action="import",semester=self.sem.pk))
         self.assertEqual(PersonalCourse.objects.filter(user=self.a).count(),1)
+
+
+class SharedCatalogTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from django.core.management import call_command
+        ensure_semesters()
+        call_command("seed_catalog", verbosity=0)
+        cls.sem = current_semester()
+        User = get_user_model()
+        cls.a = User.objects.create_user("catalog-a")
+        cls.b = User.objects.create_user("catalog-b")
+        cls.db = Offering.objects.get(semester=cls.sem, course__code="DEMO-DB101")
+        cls.python = Offering.objects.get(semester=cls.sem, course__code="DEMO-PY104")
+        cls.network = Offering.objects.get(semester=cls.sem, course__code="DEMO-CN103")
+
+    def catalog(self, client=None, data=None):
+        return (client or self.client).get(reverse("courses:catalog"), data or {})
+
+    def change(self, offering, action="add", client=None):
+        return (client or self.client).post(reverse("courses:catalog_enrollment", args=[offering.pk]),
+                                            {"action": action}, follow=True)
+
+    def test_catalog_filter_and_seed_idempotency(self):
+        from django.core.management import call_command
+        self.client.force_login(self.a)
+        self.assertEqual(self.catalog().context["offering_count"], 8)
+        self.assertContains(self.catalog(), "示範開課")
+        self.assertContains(self.catalog(data={"q":"DB101"}), "資料庫管理")
+        self.assertEqual(len(self.catalog(data={"q":"DB101"}).context["rows"]), 1)
+        self.assertEqual(len(self.catalog(data={"day":"0"}).context["rows"]), 3)
+        call_command("seed_catalog", verbosity=0)
+        self.assertEqual(Offering.objects.filter(semester=self.sem).count(), 8)
+        self.assertEqual(Enrollment.objects.count(), 0)
+
+    def test_auth_csrf_and_get_not_mutating(self):
+        self.assertEqual(self.catalog().status_code, 302)
+        url = reverse("courses:catalog_enrollment", args=[self.db.pk])
+        self.assertEqual(self.client.post(url, {"action":"add"}).status_code, 302)
+        secure = Client(enforce_csrf_checks=True)
+        secure.force_login(self.a)
+        self.assertEqual(secure.post(url, {"action":"add"}).status_code, 403)
+        self.assertEqual(secure.get(url).status_code, 405)
+        self.assertEqual(Enrollment.objects.count(), 0)
+
+    def test_add_drop_and_isolation(self):
+        self.client.force_login(self.a)
+        other = Client()
+        other.force_login(self.b)
+        self.assertContains(self.change(self.db), "已加選")
+        self.change(self.db)
+        self.assertEqual(Enrollment.objects.filter(student=self.a).count(), 1)
+        self.assertEqual(self.catalog().context["selected_count"], 1)
+        self.assertEqual(self.catalog(other).context["selected_count"], 0)
+        self.assertContains(self.client.get(reverse("courses:timetable")), "資料庫管理")
+        self.assertEqual(other.get(reverse("courses:timetable")).context["course_count"], 0)
+        self.assertContains(self.client.get(reverse("courses:reports")), "資料庫管理")
+        self.change(self.db, "drop", other)
+        self.assertTrue(Enrollment.objects.filter(student=self.a, offering=self.db).exists())
+        self.change(self.db, "drop")
+        self.assertEqual(Enrollment.objects.count(), 0)
+        self.assertEqual(self.client.get(reverse("courses:timetable")).context["course_count"], 0)
+
+    def test_conflicts_with_catalog_and_personal_both_directions(self):
+        self.client.force_login(self.a)
+        self.change(self.db)
+        self.assertContains(self.change(self.python), "上課時間重疊")
+        self.assertFalse(Enrollment.objects.filter(student=self.a, offering=self.python).exists())
+        data=dict(name="自訂測試", teacher="", room="", category="required", credits="1", day=0,start=9,end=10)
+        r=self.client.post(reverse("courses:personal_create")+f"?semester={self.sem.pk}",data)
+        self.assertContains(r,"上課時間重疊")
+        PersonalCourse.objects.create(user=self.a,semester=self.sem,**dict(data,day=2))
+        self.assertContains(self.change(self.network),"上課時間重疊")
+        self.assertEqual(Enrollment.objects.filter(student=self.a).count(),1)
+
+    def test_multimeeting_credit_once_and_filters(self):
+        self.client.force_login(self.a)
+        self.change(self.python)
+        t=self.client.get(reverse("courses:timetable"))
+        self.assertEqual(t.context["total_credits"],"3")
+        self.assertEqual(t.context["course_count"],1)
+        self.assertEqual(t.context["total_hours"],3)
+        self.assertEqual(self.catalog(data={"state":"selected"}).context["selected_count"],1)
+        self.assertEqual(len(self.catalog(data={"state":"selected"}).context["rows"]),1)
+
+    def test_capacity_and_duplicate_sections(self):
+        self.client.force_login(self.a)
+        self.db.capacity=1
+        self.db.save(update_fields=["capacity"])
+        self.change(self.db)
+        other=Client();other.force_login(self.b)
+        self.assertContains(self.change(self.db,client=other),"名額已滿")
+        self.assertEqual(self.db.enrollments.count(),1)
+        alternate=Offering.objects.create(course=self.db.course,semester=self.sem,section="B")
+        Meeting.objects.create(offering=alternate,room=Room.objects.create(name="alternate"),day=4,start=15,end=17)
+        self.assertContains(self.change(alternate),"同一門課")
+        self.assertFalse(Enrollment.objects.filter(student=self.a,offering=alternate).exists())
+        self.change(self.db,"drop")
+        self.change(self.db,client=other)
+        self.assertTrue(Enrollment.objects.filter(student=self.b,offering=self.db).exists())
+
+    def test_unavailable_unscheduled_and_invalid_action(self):
+        self.client.force_login(self.a)
+        o=Offering.objects.create(course=self.db.course,semester=self.sem,section="C")
+        self.assertContains(self.change(o), "尚未安排上課時段")
+        self.assertContains(self.change(self.db, "arbitrary"), "無效的選課操作")
+        self.assertEqual(Enrollment.objects.count(),0)

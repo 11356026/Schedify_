@@ -37,6 +37,7 @@
 <div class="portal-card"><div class="card-heading"><h2>今日課程</h2><a href="{% url 'courses:calendar' %}" class="p-btn small secondary">查看行事曆</a></div>{% if not user.is_authenticated %}<p class="muted">登入即可查看你的今日課程與行事曆。</p>{% else %}{% for c in todays %}<div class="line-item"><strong>{{ c.name }}</strong><span>{{ c.start_label }}–{{ c.end_label }}{% if c.room %} · {{ c.room }}{% endif %}</span></div>{% empty %}<p class="muted">今日沒有安排課程。</p>{% endfor %}{% endif %}</div>
 </div>
 <div class="quick-grid">
+<a class="portal-card quick-link" href="{% url 'courses:catalog' %}"><h2>選課中心</h2><p>查詢開課、加選及退選</p><span>→</span></a>
 <a class="portal-card quick-link" href="{% url 'courses:course_list' %}"><h2>課程管理</h2><p>新增、編輯我的課程</p><span>→</span></a>
 <a class="portal-card quick-link" href="{% url 'courses:calendar' %}"><h2>行事曆</h2><p>課程與個人活動</p><span>→</span></a>
 <a class="portal-card quick-link" href="{% url 'courses:tasks' %}"><h2>作業與考試</h2><p>截止日期與完成進度</p><span>→</span></a>

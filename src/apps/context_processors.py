@@ -8,6 +8,7 @@ def navbar_items(request):
     nav=[
         ("首頁","schedify:index"),
         ("個人帳號","courses:account"),
+        ("選課中心","courses:catalog"),
         ("課程管理","courses:course_list"),
         ("行事曆","courses:calendar"),
         ("課表安排","courses:timetable"),
@@ -16,7 +17,8 @@ def navbar_items(request):
     current=request.resolver_match.view_name if request.resolver_match else ""
     sub={
         "courses:account":["profile_edit"],
-        "courses:course_list":["personal_create","personal_edit","personal_delete","offering_detail","enrollment","catalog"],
+        "courses:catalog":["catalog_enrollment"],
+        "courses:course_list":["personal_create","personal_edit","personal_delete","offering_detail","enrollment"],
         "courses:calendar":["event_create","event_edit","event_delete","tasks","task_create","task_edit","task_delete","task_toggle"],
         "courses:timetable":["index","scheduling"],
         "courses:reports":["report_export"],
